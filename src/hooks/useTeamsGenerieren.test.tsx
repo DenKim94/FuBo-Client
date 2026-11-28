@@ -153,7 +153,7 @@ describe('useTeamsGenerieren', () => {
     await waitFor(() => expect(result.current.generieren.isError).toBe(true))
   })
 
-  test('antwortet nach dem Kontingent mit 409; eine Absage öffnet es nicht, eine neue Zusage schon', async () => {
+  test('antwortet nach dem Kontingent mit 409; erst ein neuer Kontingentstand öffnet es', async () => {
     const welt = terminHandlers([terminModell({ terminId: 102, eigene: true, kontingent: 1, kontingentVersion: 1 })])
     mockServer.use(...welt.handlers)
     const { result } = hookRendern()
@@ -165,14 +165,14 @@ describe('useTeamsGenerieren', () => {
     })
     await waitFor(() => expect(result.current.generieren.error).toMatchObject({ code: 'KONTINGENT_ERSCHOEPFT' }))
 
-    // Jemand sagt ab: neue Teilnehmerversion, aber derselbe Kontingentstand (Server seit 22.10.2026).
+    // Eine Absage von der Warteschlange: neue Teilnehmerversion, derselbe Kontingentstand (Vertrag 1.1.0).
     welt.modelle[0].teilnehmerVersion += 1
     await act(async () => {
       await result.current.generieren.mutateAsync().catch(() => {})
     })
     await waitFor(() => expect(result.current.generieren.error).toMatchObject({ code: 'KONTINGENT_ERSCHOEPFT' }))
 
-    // Jemand sagt neu zu: Teilnehmerversion und Kontingentstand steigen, das Kontingent steht wieder offen.
+    // Neue Zusage oder Absage aus der Besetzung: Teilnehmerversion und Kontingentstand steigen, es steht wieder offen.
     welt.modelle[0].teilnehmerVersion += 1
     welt.modelle[0].kontingentVersion = 2
     await act(() => result.current.generieren.mutateAsync())

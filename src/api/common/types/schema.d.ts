@@ -919,7 +919,7 @@ export interface paths {
          *
          *     **Wirkung (eine Transaktion):** `zusage` des Gastes wird `false`. Die Stufe bleibt, und `gemeldet_am` bleibt unberührt – wie bei einer eigenen Absage. Alle Nachfolgenden rücken beim nächsten Abruf auf (Warteschlange, A10). Es gibt keine Push-Nachricht für Nachrückende; versandt wird nur zu den beiden Anlässen aus A25.
          *
-         *     **Zähler:** Der Vorgang erhöht die `teilnehmerVersion` des Termins (A15) – eine vorhandene Einteilung gilt danach als `veraltet`. Das Generierungskontingent (`kontingentVersion`) öffnet er **nicht**: Eine Absage verschafft niemandem einen weiteren Lauf.
+         *     **Zähler:** Der Vorgang erhöht die `teilnehmerVersion` des Termins (A15) – eine vorhandene Einteilung gilt danach als `veraltet`. Stand der Gast **in der Besetzung** (Position bis `maxTeilnehmer`), öffnet der Vorgang zusätzlich das Generierungskontingent neu (seit dem 28.11.2026): Der Kreis der Eingeteilten ist ein anderer, ein Wartender rückt nach. **Wartete der Gast, bleibt das Kontingent, wie es ist.**
          *
          *     **Sitzung und Gastplatz bleiben unberührt.** Der Gast bleibt angemeldet, belegt seinen Platz weiter und kann sich selbst wieder zusagen.
          *
@@ -949,7 +949,7 @@ export interface paths {
          *
          *     **Der Endpunkt liegt bewusst nicht unter `/admin/`, aber nicht jeder Angemeldete darf ihn nutzen** (Änderung vom 22.10.2026, **brechend** für Clients). Generieren dürfen der `ADMIN` und jeder Teilnehmer **mit Zusage an genau diesem Termin** – `USER` und `GAST`; wer in der Warteschlange steht, hat zugesagt und zählt mit. Wer nie zugesagt oder wieder abgesagt hat, erhält `403 KEINE_ZUSAGE`. Die Regel hängt an den Daten des Termins und steht deshalb im Dienst, nicht im Pfad. **Ein Client blendet die Schaltfläche für alle anderen aus** – `eigeneRueckmeldung` in der Termin-Einzelansicht liefert dafür die Auskunft; der Admin sieht sie immer.
          *
-         *     Begrenzt wird danach über das Kontingent: `anzTeamGenerator` Läufe **je Nutzer, je Termin und je Kontingentstand**. Den Kontingentstand erhöhen nur **neue Zusagen** (auch die Zusage nach einer Absage), **Änderungen eines Skillwerts** eines zugesagten Spielers durch den Admin und **Änderungen der Gast-Stufe**; dann steht das Kontingent wieder offen, zurückgesetzt wird es nie. **Eine Absage – auch das Sperren eines Profils – öffnet es nicht**, ebenso keine wiederholte Zusage. Eine Absage lässt eine bestehende Einteilung dennoch als `veraltet` gelten.
+         *     Begrenzt wird danach über das Kontingent: `anzTeamGenerator` Läufe **je Nutzer, je Termin und je Kontingentstand**. Den Kontingentstand erhöhen **neue Zusagen** (auch die Zusage nach einer Absage), **Änderungen eines Skillwerts** eines zugesagten Spielers durch den Admin, **Änderungen der Gast-Stufe** und – seit dem 28.11.2026 – **eine Absage aus der Besetzung**: Die Zusage stand unmittelbar davor auf einer Position bis `maxTeilnehmer`. Das gilt auch für die Absage des Admins für einen Gast und für das Sperren eines Profils, dort je Termin, an dem es in der Besetzung stand. Dann steht das Kontingent wieder offen, zurückgesetzt wird es nie. **Die Absage einer wartenden Zusage öffnet es nicht**, ebenso keine wiederholte Zusage oder Absage. Jede Absage lässt eine bestehende Einteilung als `veraltet` gelten, auch die eines Wartenden.
          *
          *     **Das Restkontingent steht vorab in `GET /termine/{terminId}/lesen`** – im Feld `kontingentGenerierung` (`erlaubt`, `uebrig`; **`null`**, wenn die Sitzung hier nicht generieren darf oder der Termin nicht `GEPLANT` ist). Dort lässt sich die Schaltfläche bei `uebrig = 0` sperren, statt den Lauf mit `409 KONTINGENT_ERSCHOEPFT` scheitern zu lassen. Das Feld ist eine Anzeige; durchgesetzt wird das Kontingent weiterhin hier.
          *
@@ -1915,7 +1915,7 @@ export interface components {
             status: components["schemas"]["TerminStatus"];
             /**
              * Format: int32
-             * @description Zähler aller Teilnehmeränderungen dieses Termins (A15). Er steigt bei jeder Zu- und Absage, bei jeder Änderung einer Gast-Stufe, **bei jeder Änderung eines Skillwerts eines zugesagten Spielers** – letzteres nur für künftige Termine – und beim Sperren eines Profils. Er kennzeichnet eine Teameinteilung als `veraltet`. **Das Generierungskontingent hängt seit dem 22.10.2026 nicht mehr an diesem Zähler**, sondern an einem zweiten, der nach außen nicht erscheint und nur bei neuen Zusagen, Skillwert- und Gast-Stufen-Änderungen steigt; eine Absage öffnet das Kontingent nicht.
+             * @description Zähler aller Teilnehmeränderungen dieses Termins (A15). Er steigt bei jeder Zu- und Absage, bei jeder Änderung einer Gast-Stufe, **bei jeder Änderung eines Skillwerts eines zugesagten Spielers** – letzteres nur für künftige Termine – und beim Sperren eines Profils. Er kennzeichnet eine Teameinteilung als `veraltet`. **Das Generierungskontingent hängt seit dem 22.10.2026 nicht mehr an diesem Zähler**, sondern an einem zweiten, der nach außen nicht erscheint und bei neuen Zusagen, Skillwert- und Gast-Stufen-Änderungen sowie – seit dem 28.11.2026 – bei einer Absage aus der Besetzung steigt; die Absage einer wartenden Zusage öffnet das Kontingent nicht.
              */
             teilnehmerVersion: number;
             /**
@@ -2024,7 +2024,7 @@ export interface components {
             /**
              * @description Das Restkontingent der Teamgenerierung der **lesenden Sitzung** oder **`null`**.
              *
-             *     **`null` heißt: Die Sitzung darf an diesem Termin nicht generieren** – sie ist weder Admin noch hat sie zugesagt (dieselbe Bedingung wie bei `403 KEINE_ZUSAGE`) – **oder der Termin ist nicht `GEPLANT`** (abgesagt oder abgeschlossen). Ein Client blendet die Schaltfläche dann ohnehin aus. `null` ist bewusst nicht `uebrig = 0`: Bei `0` hilft eine neue Zusage oder eine Skill-Änderung, bei `null` nicht.
+             *     **`null` heißt: Die Sitzung darf an diesem Termin nicht generieren** – sie ist weder Admin noch hat sie zugesagt (dieselbe Bedingung wie bei `403 KEINE_ZUSAGE`) – **oder der Termin ist nicht `GEPLANT`** (abgesagt oder abgeschlossen). Ein Client blendet die Schaltfläche dann ohnehin aus. `null` ist bewusst nicht `uebrig = 0`: Bei `0` hilft eine neue Zusage, eine Skill-Änderung oder eine Absage aus der Besetzung, bei `null` nicht.
              *
              *     **Nur in der Einzelansicht.** `TerminUebersicht` trägt das Feld nicht: Es wäre eine Abfrage je Listeneintrag.
              *
@@ -4459,7 +4459,7 @@ export interface operations {
              *     - `TEAMS_FIXIERT` – der Termin hat begonnen; die Einteilung steht fest (A18). Der Server setzt das Kennzeichen selbst, spätestens fünf Minuten nach Anpfiff.
              *     - `ZU_WENIG_TEILNEHMER` – die Zusagen erreichen `minTeilnehmer` nicht; `detail` nennt Ist und Soll.
              *     - `SKILLWERTE_UNVOLLSTAENDIG` – einem Eingeteilten fehlt der Wert zu einer aktiven Kategorie; `detail` nennt die Namen. Ein Altbestand, der über `/admin/user/bearbeiten` zu beheben ist.
-             *     - `KONTINGENT_ERSCHOEPFT` – für diesen Kontingentstand ist die zulässige Anzahl Läufe verbraucht. **Kein `Retry-After`**: Es ist keine Drosselung über die Zeit, sondern ein Zustand, der sich ändert, sobald jemand neu zusagt oder sich ein Skillwert oder eine Gast-Stufe ändert. Eine Absage ändert ihn nicht. Vorab lesbar als `kontingentGenerierung.uebrig = 0` in `GET /termine/{terminId}/lesen`.
+             *     - `KONTINGENT_ERSCHOEPFT` – für diesen Kontingentstand ist die zulässige Anzahl Läufe verbraucht. **Kein `Retry-After`**: Es ist keine Drosselung über die Zeit, sondern ein Zustand, der sich ändert, sobald jemand neu zusagt, jemand aus der Besetzung absagt oder sich ein Skillwert oder eine Gast-Stufe ändert. Die Absage einer wartenden Zusage ändert ihn nicht. Vorab lesbar als `kontingentGenerierung.uebrig = 0` in `GET /termine/{terminId}/lesen`.
              *     - `TEILNEHMER_GEAENDERT` – während des Laufs hat jemand zu- oder abgesagt. Der Aufruf lässt sich unverändert wiederholen; es geht nichts verloren (der Lauf wird vollständig zurückgenommen, auch das verbuchte Kontingent).
              */
             409: {

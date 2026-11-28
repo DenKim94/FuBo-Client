@@ -112,4 +112,12 @@ describe('PinFeld', () => {
     expect(screen.getByText('Bestätigungs-PIN')).toHaveClass('pflichtMarke')
     expect(screen.getByTestId('pin-feld')).toHaveAttribute('aria-required', 'true')
   })
+
+  test('Pflichtfeld ohne Stern: aria-required bleibt, keine Marke und keine fremde Klasse (28.11.2026)', () => {
+    render(<Huelle pflicht pflichtMarke={false} />)
+    const beschriftung = screen.getByText('Bestätigungs-PIN')
+    expect(beschriftung).not.toHaveClass('pflichtMarke')
+    expect(beschriftung.className).not.toMatch(/\btrue\b/)
+    expect(screen.getByTestId('pin-feld')).toHaveAttribute('aria-required', 'true')
+  })
 })

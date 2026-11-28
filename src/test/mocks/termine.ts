@@ -58,8 +58,9 @@ export type TerminModell = {
   /** Erlaubte Läufe der Teamgenerierung je Nutzer und Kontingentstand (Vorgabe 2, wie `anzTeamGenerator`). */
   kontingent: number
   /**
-   * Kontingentstand des Servers (`kontingent_version`, seit 22.10.2026; nach außen unsichtbar): steigt nur bei neuen
-   * Zusagen, Skillwert- und Gast-Stufen-Änderungen, **nicht bei einer Absage**. Ungesetzt gilt `teilnehmerVersion`.
+   * Kontingentstand des Servers (`kontingent_version`, seit 22.10.2026; nach außen unsichtbar): steigt bei neuen
+   * Zusagen, Skillwert- und Gast-Stufen-Änderungen und seit 28.11.2026 bei einer Absage aus der Besetzung, **nicht bei
+   * einer Absage von der Warteschlange** (`zaehlerErhoehen`). Ungesetzt gilt `teilnehmerVersion`.
    */
   kontingentVersion?: number
   /** Bereits verbrauchte Läufe je Kontingentstand. */
@@ -162,6 +163,23 @@ export function detailsVon(modell: TerminModell, gastStufeFuerAdmin = false): Te
     halleAbsageMoeglichBis: modell.halleAbsageMoeglichBis ?? `${modell.datum}T${modell.uhrzeit.slice(0, 5)}:00`,
     kontingentGenerierung: kontingentVon(modell),
   }
+}
+
+/**
+ * Zählt nach einer Teilnehmeränderung hoch wie der Server (Vertrag 1.1.0, Ergänzung vom 28.11.2026): `teilnehmerVersion`
+ * immer, den Kontingentstand nur mit `kontingentOeffnen` – bei einer neuen Zusage, einer Absage **aus der Besetzung**
+ * (Position bis `max`), einer Gast-Stufe. Eine Absage von der Warteschlange, eine wiederholte Absage oder Zusage öffnet
+ * nichts. Der neue Stand liegt über jedem bisher verwendeten Schlüssel von `laeufe`.
+ */
+export function zaehlerErhoehen(modell: TerminModell, kontingentOeffnen: boolean) {
+  const stand = modell.kontingentVersion ?? modell.teilnehmerVersion
+  modell.teilnehmerVersion += 1
+  modell.kontingentVersion = kontingentOeffnen ? Math.max(stand + 1, modell.teilnehmerVersion) : stand
+}
+
+/** Stand die Zusage an `index` (0-basiert) in der Besetzung, also nicht auf der Warteschlange? */
+export function inBesetzung(modell: TerminModell, index: number) {
+  return index >= 0 && index < modell.max
 }
 
 /**
@@ -308,10 +326,12 @@ export function terminHandlers(
       if (modell.status !== 'GEPLANT' || beginnVon(modell).getTime() <= Date.now()) {
         return problem(409, 'TERMIN_GESCHLOSSEN', 'Der Termin ist geschlossen. Eine Rückmeldung ist nicht mehr möglich.')
       }
+      // Position vor der Änderung, wie am Server in derselben Anweisung gelesen.
+      const vorher = modell.zusagen.findIndex((z) => z.name === EIGENER_NAME && !z.gast)
       modell.zusagen = modell.zusagen.filter((z) => z.name !== EIGENER_NAME || z.gast)
       if (zusage) modell.zusagen.push({ name: EIGENER_NAME, gast: false })
       modell.eigene = zusage
-      modell.teilnehmerVersion += 1
+      zaehlerErhoehen(modell, zusage ? vorher < 0 : inBesetzung(modell, vorher))
       return new HttpResponse(null, { status: 204 })
     }),
 

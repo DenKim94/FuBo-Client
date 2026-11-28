@@ -142,6 +142,9 @@ export default function PinEingabe() {
           beiAenderung={geaendert}
           beschriftung="Eingabe der zentralen PIN"
           pflicht
+          // Ohne Stern (Vorgabe des Entwicklers, 28.11.2026): einziges Feld der Ansicht. Pflicht bleibt es für
+          // Screenreader (`aria-required`).
+          pflichtMarke={false}
           hinweis="Die PIN erhältst du vom Admin."
           fehlerhaft={fehlerhaft}
           beschriebenDurch={fehlerId}

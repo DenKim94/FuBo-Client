@@ -29,6 +29,11 @@ type PinFeldEigenschaften = {
   testIdPraefix?: string
   /** Pflichtfeld: „*“ hinter der Beschriftung und `aria-required` (wie `Feld`). */
   pflicht?: boolean
+  /**
+   * Sichtbarer Stern; Vorgabe wie `pflicht`. `false` behält `aria-required` und lässt nur den Stern weg – die zentrale
+   * PIN-Eingabe verzichtet darauf (Vorgabe des Entwicklers, 28.11.2026; einziges Feld der Ansicht).
+   */
+  pflichtMarke?: boolean
   /** React 19 reicht `ref` als gewöhnliche Eigenschaft durch. */
   ref?: Ref<HTMLInputElement>
 }
@@ -68,6 +73,7 @@ export default function PinFeld({
   ausrichtung = 'mitte',
   testIdPraefix = 'pin',
   pflicht = false,
+  pflichtMarke = pflicht,
   ref,
 }: PinFeldEigenschaften) {
   const id = useId()
@@ -89,7 +95,7 @@ export default function PinFeld({
 
   return (
     <div className={[style.pinFeld, style[ausrichtung]].join(' ')}>
-      <label className={[style.beschriftung, pflicht].filter(Boolean).join(' ')} htmlFor={id}>
+      <label className={[style.beschriftung, pflichtMarke && 'pflichtMarke'].filter(Boolean).join(' ')} htmlFor={id}>
         {beschriftung}
       </label>
 

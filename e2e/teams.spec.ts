@@ -130,7 +130,7 @@ test.describe('Tab Teams', () => {
 
     // Ohne zweiten Versuch: Der Termin nennt `uebrig = 0`, die Aktion ist sofort gesperrt.
     await expect(page.getByTestId('teams-grund')).toHaveText(
-      'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine neue Zusage gibt es wieder frei.',
+      'Das Kontingent ist aufgebraucht. Eine neue Zu- oder Absage gibt es wieder frei.',
     )
     await expect(page.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
     await expect(page.getByTestId('teams-kontingent')).toHaveCount(0)
@@ -143,7 +143,7 @@ test.describe('Tab Teams', () => {
     await page.getByTestId('teams-generieren').click({ force: true })
     expect(welt.generierungen).toHaveLength(1)
 
-    // Jemand sagt neu zu: neue Version und neuer Kontingentstand (eine Absage oeffnete es nicht, 22.10.2026).
+    // Jemand sagt neu zu: neue Version und neuer Kontingentstand (ebenso eine Absage ausserhalb der Warteschlange, 1.1.0).
     welt.modelle[0].zusagen.push({ name: 'Beispielspieler 40', gast: false })
     welt.modelle[0].teilnehmerVersion += 1
     await page.clock.runFor(21_000)

@@ -90,6 +90,12 @@ describe('PinEingabe', () => {
     expect(gefuellt).toHaveLength(2)
   })
 
+  test('ist Pflichtfeld ohne sichtbaren Stern (28.11.2026)', () => {
+    rendern()
+    expect(screen.getByText('Eingabe der zentralen PIN')).not.toHaveClass('pflichtMarke')
+    expect(screen.getByTestId('pin-feld')).toHaveAttribute('aria-required', 'true')
+  })
+
   test('begrenzt die Eingabe auf vier Zeichen und vier Kaestchen', () => {
     // Die zentrale PIN ist vierstellig; mehr Kaestchen als Ziffern gibt es nicht.
     rendern()

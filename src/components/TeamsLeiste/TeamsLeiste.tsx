@@ -63,7 +63,7 @@ const FEHLER_ERSATZ = 'Die Teams konnten nicht generiert werden. Bitte versuche 
  * die Aktion ist **sofort** gesperrt – ohne einen Fehlversuch. Solange Läufe übrig sind, steht „noch x von y
  * Generierungen“ über der Aktion. Die Zahl ist eine Anzeige; durchgesetzt wird das Kontingent vom Server. Meldet
  * er trotzdem `KONTINGENT_ERSCHOEPFT` (jemand war schneller, Stand veraltet), ist das **keine** Fehlermeldung: Der
- * Hook liest neu, und `uebrig = 0` sperrt mit Grund. Eine Absage öffnet das Kontingent nicht, eine neue Zusage schon.
+ * Hook liest neu, und `uebrig = 0` sperrt mit Grund. Eine neue Zusage öffnet das Kontingent, eine Absage nur außerhalb der Warteschlange (seit 28.11.2026).
  *
  * **Rückfrage nur beim Ersetzen einer aktuellen Einteilung** (E16): Ein Lauf
  * löst die bisherige Einteilung ab und verbraucht Kontingent. Ist sie veraltet
@@ -101,15 +101,17 @@ export default function TeamsLeiste({
 
   const laedt = generieren.isPending
   // Reihenfolge der Gründe: Wer nicht mitspielt, darf grundsätzlich nicht; die fehlende Mindestzahl ist behebbar
-  // durch Zusagen, das Kontingent durch eine neue Zusage.
+  // durch Zusagen, das Kontingent durch eine neue Zusage oder eine Absage außerhalb der Warteschlange.
   let grund: string | null = null
   if (!berechtigt) {
     grund = 'Nur Teilnehmer des Termins können den Team-Generator nutzen.'
   } else if (!mindestzahlErreicht) {
     grund = `Mindestens ${String(minTeilnehmer)} Zusagen sind erforderlich.`
   } else if (kontingent?.uebrig === 0) {
-    // Zutreffend für den Server-Stand seit 22.10.2026: Absagen öffnen das Kontingent nicht (Fehleranalyse 28.11.2026).
-    grund = 'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine neue Zusage gibt es wieder frei.'
+    // Regel des Servers seit Vertrag 1.1.0 (28.11.2026): Eine neue Zusage öffnet das Kontingent, eine Absage nur, wenn sie
+    // nicht auf der Warteschlange stand. Der Text lässt diese Ausnahme bewusst weg (kürzer, Vorgabe des Entwicklers vom
+    // 28.11.2026; im seltenen Fall bleibt die Leiste einfach gesperrt). Gast-Stufen und Skillwerte ändert nur der Admin.
+    grund = 'Das Kontingent ist aufgebraucht. Eine neue Zu- oder Absage gibt es wieder frei.'
   }
   const gesperrt = grund !== null
 

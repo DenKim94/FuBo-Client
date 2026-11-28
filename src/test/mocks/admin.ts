@@ -2,7 +2,7 @@ import { HttpResponse, http } from 'msw'
 import type { components } from '@/api/common/types/schema'
 import { beginnVon } from '@/api/termine/terminZeit'
 import { problem } from './problem'
-import { terminModell, type TerminModell } from './termine'
+import { inBesetzung, terminModell, zaehlerErhoehen, type TerminModell } from './termine'
 
 type SpielerDetails = components['schemas']['SpielerDetails']
 type SkillKategorie = components['schemas']['SkillKategorieInfo']
@@ -696,13 +696,13 @@ export function adminHandler(welt: AdminWelt) {
       if (gastAbsagen.has(schluessel)) return new HttpResponse(null, { status: 204 })
       const zusage = modell.zusagen.find((z) => z.gast && z.name === name)
       if (!zusage) return problem(404, 'INHALT_NICHT_GEFUNDEN', 'Für diesen Termin liegt keine Zusage dieses Gastes vor.')
+      const ausBesetzung = inBesetzung(modell, modell.zusagen.indexOf(zusage))
       modell.zusagen = modell.zusagen.filter((z) => z !== zusage)
       // Seit 06.11.2026 steht der Gast danach in den Absagen (Vertrag: auch eine Admin-Absage zählt).
       modell.absagen = [...(modell.absagen ?? []), { name: zusage.name, gast: true }]
       gastAbsagen.add(schluessel)
-      // Eine Absage ändert den Kreis (Einteilung veraltet), öffnet aber kein Kontingent: Der Kontingentstand bleibt.
-      modell.kontingentVersion ??= modell.teilnehmerVersion
-      modell.teilnehmerVersion += 1
+      // Einteilung veraltet; das Kontingent öffnet nur, wenn der Gast in der Besetzung stand (seit 28.11.2026).
+      zaehlerErhoehen(modell, ausBesetzung)
       return new HttpResponse(null, { status: 204 })
     }),
 
@@ -716,8 +716,7 @@ export function adminHandler(welt: AdminWelt) {
       }
       zusage.stufe = rumpf.stufe
       // Ändert den Teilnehmerkreis: Eine vorhandene Einteilung gilt danach als veraltet, das Kontingent öffnet neu.
-      modell.teilnehmerVersion += 1
-      if (modell.kontingentVersion !== undefined) modell.kontingentVersion = modell.teilnehmerVersion
+      zaehlerErhoehen(modell, true)
       return new HttpResponse(null, { status: 204 })
     }),
 

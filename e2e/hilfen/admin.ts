@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { sitzungNachbilden, type Sitzung } from './sitzung.js'
-import { problem, terminModell, termineNachbilden, type TerminModell, type Termine } from './termine.js'
+import { inBesetzung, problem, terminModell, termineNachbilden, zaehlerErhoehen, type TerminModell, type Termine } from './termine.js'
 
 /**
  * Nachbildung der Admin-Endpunkte fuer die E2E-Tests (ohne Server), C7.
@@ -602,12 +602,13 @@ export async function konfigurationNachbilden(
     if (abgesagteGaeste.has(`${String(k.terminId)}:${name}`)) return route.fulfill({ status: 204 })
     const zusage = modell.zusagen.find((z) => z.gast && z.name === name)
     if (!zusage) return problem(route, 404, 'INHALT_NICHT_GEFUNDEN', 'Für diesen Termin liegt keine Zusage dieses Gastes vor.')
+    const ausBesetzung = inBesetzung(modell, modell.zusagen.indexOf(zusage))
     modell.zusagen = modell.zusagen.filter((z) => z !== zusage)
     // Seit 06.11.2026 steht der Gast danach in den Absagen.
     modell.absagen = [...(modell.absagen ?? []), { name: zusage.name, gast: true }]
     abgesagteGaeste.add(`${String(k.terminId)}:${name}`)
-    modell.kontingentVersion ??= modell.teilnehmerVersion
-    modell.teilnehmerVersion += 1
+    // Einteilung veraltet; das Kontingent oeffnet nur, wenn der Gast in der Besetzung stand (seit 28.11.2026).
+    zaehlerErhoehen(modell, ausBesetzung)
     return route.fulfill({ status: 204 })
   })
 
@@ -620,7 +621,8 @@ export async function konfigurationNachbilden(
       return problem(route, 404, 'INHALT_NICHT_GEFUNDEN', 'Für diesen Termin liegt keine Teilnahme dieses Gastes vor.')
     }
     zusage.stufe = k.stufe
-    modell.teilnehmerVersion += 1
+    // Wie am Server: neue Stufe, neue Einteilung noetig, das Kontingent oeffnet (auch bei gesetztem Kontingentstand).
+    zaehlerErhoehen(modell, true)
     return route.fulfill({ status: 204 })
   })
 

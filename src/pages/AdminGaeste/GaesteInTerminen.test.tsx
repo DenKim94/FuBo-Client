@@ -254,11 +254,26 @@ describe('Gäste in Terminen – Entfernen (Absage für den Gast, Vertrag seit 2
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Gäste in Terminen' })).toHaveFocus()
     })
-    // Der andere Termin bleibt; der Kreis des betroffenen ist kleiner, die Einteilung veraltet, das Kontingent bleibt.
+    // Der andere Termin bleibt; der Kreis des betroffenen ist kleiner, die Einteilung veraltet. Der Gast stand in der
+    // Besetzung: Seit Vertrag 1.1.0 (28.11.2026) öffnet das auch das Kontingent (der gemeldete Fall).
     expect(screen.getByTestId('admin-gaeste-termin-102')).toBeInTheDocument()
     expect(welt.termine[0].teilnehmerVersion).toBe(2)
-    expect(welt.termine[0].kontingentVersion).toBe(1)
+    expect(welt.termine[0].kontingentVersion).toBe(2)
     expect(welt.termine[0].zusagen.some((z) => z.gast)).toBe(false)
+  })
+
+  test('ein Gast von der Warteschlange: Einteilung veraltet, das Kontingent bleibt (Vertrag 1.1.0)', async () => {
+    const modell = terminModell({ terminId: 101 })
+    // Höchstzahl so, dass der Gast gerade dahinter steht.
+    modell.max = modell.zusagen.findIndex((z) => z.gast)
+    const { welt } = rendern([modell])
+    await entfernenOeffnen()
+
+    fireEvent.click(screen.getByTestId('admin-gast-entfernen-dialog-bestaetigen'))
+
+    await waitFor(() => expect(welt.protokoll.gastAbgesagt).toHaveLength(1))
+    await waitFor(() => expect(welt.termine[0].teilnehmerVersion).toBe(2))
+    expect(welt.termine[0].kontingentVersion).toBe(1)
   })
 
   test('der letzte Gast: danach steht der Leertext', async () => {

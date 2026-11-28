@@ -213,7 +213,7 @@ describe('TeamsSeite: Generieren', () => {
     await waitFor(() => expect(screen.getByTestId('teams-anzeige-kopf')).toHaveFocus())
   })
 
-  test('sperrt direkt nach dem letzten erlaubten Lauf, ohne Fehlversuch; eine Absage öffnet nicht, eine neue Zusage schon', async () => {
+  test('sperrt direkt nach dem letzten erlaubten Lauf, ohne Fehlversuch; eine Absage ohne Zusage öffnet nicht, eine aus der Besetzung schon', async () => {
     const welt = rendern('/teams/102', teilnehmend({ terminId: 102, kontingent: 1, kontingentVersion: 1 }))
     expect(await screen.findByTestId('teams-kontingent')).toHaveTextContent('noch 1 von 1 Generierung')
 
@@ -221,7 +221,7 @@ describe('TeamsSeite: Generieren', () => {
 
     // Nach dem Lauf liest der Hook den Termin neu: `uebrig = 0`, gesperrt, ohne zweiten Versuch und ohne Meldung.
     expect(await screen.findByTestId('teams-grund')).toHaveTextContent(
-      'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine neue Zusage gibt es wieder frei.',
+      'Das Kontingent ist aufgebraucht. Eine neue Zu- oder Absage gibt es wieder frei.',
     )
     expect(screen.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByTestId('teams-kontingent')).not.toBeInTheDocument()
@@ -229,19 +229,21 @@ describe('TeamsSeite: Generieren', () => {
     await userEvent.click(screen.getByTestId('teams-generieren'))
     expect(welt.protokoll.generierungen).toHaveLength(1)
 
-    // Jemand sagt ab: neue Teilnehmerversion, gleicher Kontingentstand – die Sperre bleibt.
-    welt.modelle[0].zusagen.pop()
+    // Jemand ohne Zusage sagt ab: neue Teilnehmerversion, gleicher Kontingentstand – Besetzung und Sperre bleiben.
+    welt.modelle[0].absagen = [{ name: 'Beispielspieler 30', gast: false }]
     welt.modelle[0].teilnehmerVersion += 1
     await queryClient.invalidateQueries({ queryKey: schluessel.terminAlle })
-    await waitFor(() => expect(screen.getByTestId('teams-anzeige-veraltet')).toBeInTheDocument())
+    expect(screen.queryByTestId('teams-anzeige-veraltet')).not.toBeInTheDocument()
     expect(screen.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
 
-    // Jemand sagt neu zu: neuer Kontingentstand, die Sperre fällt.
-    welt.modelle[0].zusagen.push({ name: 'Beispielspieler 30', gast: false })
+    // Ein Teilnehmer aus der Besetzung sagt ab (der Fall vom 28.11.2026): neuer Kontingentstand (Vertrag 1.1.0).
+    // Hinweis „veraltet“ und Kontingent folgen jetzt derselben Regel: Der Hinweis bietet den Lauf an, und er geht.
+    welt.modelle[0].zusagen.pop()
     welt.modelle[0].teilnehmerVersion += 1
     welt.modelle[0].kontingentVersion = 2
     await queryClient.invalidateQueries({ queryKey: schluessel.terminAlle })
     await waitFor(() => expect(screen.queryByTestId('teams-grund')).not.toBeInTheDocument())
+    expect(screen.getByTestId('teams-anzeige-veraltet')).toHaveTextContent('Du kannst die Teams neu generieren.')
     expect(screen.getByTestId('teams-generieren')).not.toHaveAttribute('aria-disabled')
     expect(screen.getByTestId('teams-kontingent')).toHaveTextContent('noch 1 von 1 Generierung')
   })
@@ -336,7 +338,7 @@ describe('TeamsSeite: nur Teilnehmer generieren', () => {
   })
 
   test('eine veraltete Einteilung bietet bei erschöpftem Kontingent keine Neugenerierung an (28.11.2026)', async () => {
-    // Fall aus der Fehleranalyse: Teams stehen, ein Teilnehmer fällt weg, das Kontingent bleibt zu (Absagen öffnen es nicht).
+    // Kontingent erschöpft und Besetzung geändert, ohne dass der Stand neu wäre (etwa nach Senken von `maxTeilnehmer`).
     const modell = mitEinteilung({ terminId: 102, kontingent: 2, kontingentVersion: 1, laeufe: { 1: 2 } })
     modell.zusagen = modell.zusagen.slice(0, -1)
     modell.teilnehmerVersion += 1
@@ -345,7 +347,7 @@ describe('TeamsSeite: nur Teilnehmer generieren', () => {
     const hinweis = await screen.findByTestId('teams-anzeige-veraltet')
     expect(hinweis).toHaveTextContent('Seit dieser Einteilung hat sich die Teilnehmerliste geändert.')
     expect(hinweis).not.toHaveTextContent('Du kannst die Teams neu generieren.')
-    expect(screen.getByTestId('teams-grund')).toHaveTextContent('Eine neue Zusage gibt es wieder frei.')
+    expect(screen.getByTestId('teams-grund')).toHaveTextContent('Eine neue Zu- oder Absage gibt es wieder frei.')
     expect(screen.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
   })
 

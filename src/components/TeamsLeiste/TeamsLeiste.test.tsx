@@ -142,7 +142,7 @@ describe('TeamsLeiste', () => {
 
     expect(screen.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByTestId('teams-grund')).toHaveTextContent(
-      'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine neue Zusage gibt es wieder frei.',
+      'Das Kontingent ist aufgebraucht. Eine neue Zu- oder Absage gibt es wieder frei.',
     )
     await userEvent.click(screen.getByTestId('teams-generieren'))
     expect(welt.protokoll.generierungen).toHaveLength(0)
@@ -259,6 +259,6 @@ describe('TeamsLeiste', () => {
     unmount()
     rendern({ kontingent: { erlaubt: 2, uebrig: 0 } })
     expect(screen.queryByTestId('teams-kontingent')).not.toBeInTheDocument()
-    expect(screen.getByTestId('teams-grund')).toHaveTextContent('Das Kontingent für diese Teilnehmerliste ist aufgebraucht.')
+    expect(screen.getByTestId('teams-grund')).toHaveTextContent('Das Kontingent ist aufgebraucht.')
   })
 })

@@ -145,7 +145,7 @@ Ordnernamen englisch, Bezeichner und Oberflächentext deutsch.
   `src/styles/kontrast.test.ts` eintragen. Bilder mit fester dunkler Farbe (PNG) brauchen eine dunkle Behandlung (z. B. `filter: invert(1)`).
 - **Pflichtfelder (seit 01.11.2026):** Ein Feld, das leer startet und ausgefüllt werden muss, bekommt `pflicht` (Stern über `.pflichtMarke`,
   `aria-required`). Kein Erklärsatz „* Pflichtfeld“ (kostete auf kleinen Telefonen die Zeile, die „kein Scrollen“ verlangt). Vorbelegte
-  Angaben und Schalter ohne Stern; optionale Felder behalten „(optional)“. Den Stern nie als Text in die Beschriftung schreiben (er geriete in den Namen des Feldes).
+  Angaben und Schalter ohne Stern; optionale Felder behalten „(optional)“. Den Stern nie als Text in die Beschriftung schreiben (er geriete in den Namen des Feldes). **Ausnahme seit 28.11.2026:** die zentrale PIN-Eingabe (`PinFeld` mit `pflichtMarke={false}`: kein Stern, `aria-required` bleibt).
 - **Safe-Area oben:** Elemente am oberen Rand nutzen `--sicher-oben-kopf`, nicht `--sicher-oben` allein. Im Browser Einzug plus bis zu
   `--abstand-m` (nur mit Einzug); in der installierten App auf iOS (`<html data-ios-app>`, gesetzt von `iosAppKennzeichnen`) fest 2.5rem
   mehr wegen der Unschärfe von iOS 26 – dort meldet iOS als Einzug oft 0. In der iOS-App scrollt nur `.verlauf` im `AppLayout`
@@ -190,8 +190,8 @@ Ordnernamen englisch, Bezeichner und Oberflächentext deutsch.
     ruft für Gäste nichts ab).
   - **Zustände, keine Werte:** `eigeneRueckmeldung` dreiwertig (`null` ist nicht „abgesagt"); `teams` und `ergebnis` im Normalfall `null` (eigener
     Leerzustand); Teilnehmerliste **nie umsortieren**; `mindestzahlErreicht` vom Server; `deutlich` ist bei `U` immer `false`; Kontingent der
-    Teamgenerierung aus `kontingentGenerierung` (Sperre bei `uebrig = 0`; Absagen öffnen es nach Server-Stand vom 22.10.2026 nicht,
-    Änderung angefragt am 28.11.2026); ein Hinweis bietet einen Lauf nur an, wenn die Leiste ihn auch zulässt; `409 ERGEBNIS_VORHANDEN` ist ein Hinweis,
+    Teamgenerierung aus `kontingentGenerierung` (Sperre bei `uebrig = 0`; seit Vertrag 1.1.0 öffnet auch eine Absage, die nicht
+    auf der Warteschlange stand; Nachbildungen über `zaehlerErhoehen`); ein Hinweis bietet einen Lauf nur an, wenn die Leiste ihn auch zulässt; `409 ERGEBNIS_VORHANDEN` ist ein Hinweis,
     kein Fehler.
   - **Schreibende Hooks verdrängen ihren Aufrufer:** Liest der Hook den Termin vor dem Ende der Mutation neu und tauscht die Seite dabei die
     Komponente aus, kommen `mutate(…, { onSuccess })`-Rückrufe nicht an. Dort `mutateAsync` mit `try/catch`; Fokus über einen Effekt auf den Zielzustand.

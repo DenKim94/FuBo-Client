@@ -32,12 +32,13 @@ async function pruefeOhneSterne(page: Page) {
   await expect(page.locator('[aria-required="true"]')).toHaveCount(0)
 }
 
-test('PIN-Eingabe: die PIN ist Pflicht, der Name des Feldes bleibt ohne Stern', async ({ page }) => {
+test('PIN-Eingabe: die PIN ist Pflicht, aber ohne sichtbaren Stern (28.11.2026)', async ({ page }) => {
   await sitzungNachbilden(page, { angemeldet: false })
   await page.goto('/pin/pruefen')
   await expect(page.getByTestId('pin-feld')).toBeVisible()
 
-  await pruefeMitSternen(page, ['Eingabe der zentralen PIN'])
+  // Ausnahme von der Regel vom 01.11.2026 (Vorgabe des Entwicklers): einziges Feld der Ansicht, kein Stern.
+  await pruefeMitSternen(page, [])
   await expect(page.getByLabel('Eingabe der zentralen PIN', { exact: true })).toHaveAttribute('aria-required', 'true')
 })
 

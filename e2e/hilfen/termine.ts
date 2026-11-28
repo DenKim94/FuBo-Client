@@ -45,7 +45,10 @@ export type TerminModell = {
   teamsVersion: number | null
   /** Erlaubte Laeufe der Teamgenerierung je Nutzer und Kontingentstand. */
   kontingent: number
-  /** Kontingentstand des Servers (seit 22.10.2026, nach aussen unsichtbar); ungesetzt gilt `teilnehmerVersion`. */
+  /**
+   * Kontingentstand des Servers (seit 22.10.2026, nach aussen unsichtbar); ungesetzt gilt `teilnehmerVersion`. Seit
+   * 28.11.2026 oeffnet auch eine Absage aus der Besetzung, nicht eine von der Warteschlange (`zaehlerErhoehen`).
+   */
   kontingentVersion?: number
   /** Die nachgebildete Sitzung ist der Admin: Er darf ohne Zusage generieren. */
   adminSitzung?: boolean
@@ -193,6 +196,23 @@ function details(m: TerminModell, admin = false) {
 }
 
 /**
+ * Zaehlt nach einer Teilnehmeraenderung hoch wie der Server (Vertrag 1.1.0, Ergaenzung vom 28.11.2026):
+ * `teilnehmerVersion` immer, den Kontingentstand nur mit `kontingentOeffnen` – bei einer neuen Zusage, einer Absage
+ * **aus der Besetzung** (Position bis `max`), einer Gast-Stufe. Eine Absage von der Warteschlange, eine wiederholte
+ * Absage oder Zusage oeffnet nichts. Der neue Stand liegt ueber jedem bisher verwendeten Schluessel von `laeufe`.
+ */
+export function zaehlerErhoehen(m: TerminModell, kontingentOeffnen: boolean) {
+  const stand = m.kontingentVersion ?? m.teilnehmerVersion
+  m.teilnehmerVersion += 1
+  m.kontingentVersion = kontingentOeffnen ? Math.max(stand + 1, m.teilnehmerVersion) : stand
+}
+
+/** Stand die Zusage an `index` (0-basiert) in der Besetzung, also nicht auf der Warteschlange? */
+export function inBesetzung(m: TerminModell, index: number) {
+  return index >= 0 && index < m.max
+}
+
+/**
  * Restkontingent der Sitzung wie am Server (seit 22.10.2026): `null` ohne Zusage (und nicht Admin) oder bei einem
  * Termin, der nicht `GEPLANT` ist; sonst `erlaubt` und `uebrig` im aktuellen Kontingentstand.
  */
@@ -280,10 +300,12 @@ export async function termineNachbilden(page: Page, modelle: TerminModell[], opt
         welt.konfliktBeiRueckmeldung = null
         return problem(route, 409, 'TERMIN_GESCHLOSSEN', 'Der Termin ist geschlossen. Eine Rückmeldung ist nicht mehr möglich.')
       }
+      // Position vor der Aenderung, wie am Server in derselben Anweisung gelesen.
+      const vorher = modell.zusagen.findIndex((z) => z.name === EIGENER_NAME && !z.gast)
       modell.zusagen = modell.zusagen.filter((z) => z.name !== EIGENER_NAME || z.gast)
       if (zusage) modell.zusagen.push({ name: EIGENER_NAME, gast: false })
       modell.eigene = zusage
-      modell.teilnehmerVersion += 1
+      zaehlerErhoehen(modell, zusage ? vorher < 0 : inBesetzung(modell, vorher))
       return route.fulfill({ status: 204 })
     },
   )
