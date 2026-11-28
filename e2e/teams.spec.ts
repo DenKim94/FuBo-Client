@@ -130,7 +130,7 @@ test.describe('Tab Teams', () => {
 
     // Ohne zweiten Versuch: Der Termin nennt `uebrig = 0`, die Aktion ist sofort gesperrt.
     await expect(page.getByTestId('teams-grund')).toHaveText(
-      'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine Änderung der Teilnehmerliste setzt es zurück.',
+      'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine neue Zusage gibt es wieder frei.',
     )
     await expect(page.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
     await expect(page.getByTestId('teams-kontingent')).toHaveCount(0)

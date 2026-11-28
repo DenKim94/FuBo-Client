@@ -108,7 +108,8 @@ export default function TeamsLeiste({
   } else if (!mindestzahlErreicht) {
     grund = `Mindestens ${String(minTeilnehmer)} Zusagen sind erforderlich.`
   } else if (kontingent?.uebrig === 0) {
-    grund = 'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine Änderung der Teilnehmerliste setzt es zurück.'
+    // Zutreffend für den Server-Stand seit 22.10.2026: Absagen öffnen das Kontingent nicht (Fehleranalyse 28.11.2026).
+    grund = 'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine neue Zusage gibt es wieder frei.'
   }
   const gesperrt = grund !== null
 

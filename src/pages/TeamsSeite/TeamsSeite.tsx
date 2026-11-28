@@ -103,6 +103,10 @@ function TeamsTermin({ terminId }: { terminId: number }) {
     const berechtigt = istAdmin || spieltMit(termin, sitzung?.anzeigeName, istGast)
     // Nur geänderte Zusagen machen die Einteilung „veraltet“, nicht jede Absage (07.11.2026); Anzeige und Rückfrage gleich.
     const veraltet = einteilungVeraltet(termin)
+    // „Du kannst die Teams neu generieren“ nur, wenn die Leiste den Lauf auch zulässt (28.11.2026): Mindestzahl erreicht
+    // und Kontingent nicht erschöpft. Sonst nennt die Leiste den Grund, und der Hinweis verspräche einen Lauf, der nicht geht.
+    const neuGenerierbar =
+      geplant && !begonnen && berechtigt && liste.mindestzahlErreicht && termin.kontingentGenerierung?.uebrig !== 0
 
     inhalt = (
       <>
@@ -116,7 +120,7 @@ function TeamsTermin({ terminId }: { terminId: number }) {
             eigenerGast={istGast}
             ueberschriftRef={ueberschriftRef}
             veraltet={veraltet}
-            neuGenerierbar={geplant && !begonnen && berechtigt}
+            neuGenerierbar={neuGenerierbar}
           />
         )}
         {!teams && termin.status !== 'ABGESAGT' && (

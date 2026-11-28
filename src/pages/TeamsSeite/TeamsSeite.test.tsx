@@ -221,7 +221,7 @@ describe('TeamsSeite: Generieren', () => {
 
     // Nach dem Lauf liest der Hook den Termin neu: `uebrig = 0`, gesperrt, ohne zweiten Versuch und ohne Meldung.
     expect(await screen.findByTestId('teams-grund')).toHaveTextContent(
-      'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine Änderung der Teilnehmerliste setzt es zurück.',
+      'Das Kontingent für diese Teilnehmerliste ist aufgebraucht. Eine neue Zusage gibt es wieder frei.',
     )
     expect(screen.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByTestId('teams-kontingent')).not.toBeInTheDocument()
@@ -333,6 +333,32 @@ describe('TeamsSeite: nur Teilnehmer generieren', () => {
     // Die Einteilung gilt als aktuell: Neu generieren fragt nach, statt sie still zu ersetzen.
     await userEvent.click(screen.getByTestId('teams-generieren'))
     expect(await screen.findByTestId('teams-ersetzen-dialog')).toBeInTheDocument()
+  })
+
+  test('eine veraltete Einteilung bietet bei erschöpftem Kontingent keine Neugenerierung an (28.11.2026)', async () => {
+    // Fall aus der Fehleranalyse: Teams stehen, ein Teilnehmer fällt weg, das Kontingent bleibt zu (Absagen öffnen es nicht).
+    const modell = mitEinteilung({ terminId: 102, kontingent: 2, kontingentVersion: 1, laeufe: { 1: 2 } })
+    modell.zusagen = modell.zusagen.slice(0, -1)
+    modell.teilnehmerVersion += 1
+    rendern('/teams/102', modell)
+
+    const hinweis = await screen.findByTestId('teams-anzeige-veraltet')
+    expect(hinweis).toHaveTextContent('Seit dieser Einteilung hat sich die Teilnehmerliste geändert.')
+    expect(hinweis).not.toHaveTextContent('Du kannst die Teams neu generieren.')
+    expect(screen.getByTestId('teams-grund')).toHaveTextContent('Eine neue Zusage gibt es wieder frei.')
+    expect(screen.getByTestId('teams-generieren')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('eine veraltete Einteilung bietet unter der Mindestzahl keine Neugenerierung an (28.11.2026)', async () => {
+    const modell = mitEinteilung({ terminId: 102 })
+    modell.zusagen = modell.zusagen.slice(0, -1)
+    modell.teilnehmerVersion += 1
+    modell.min = modell.zusagen.length + 1
+    rendern('/teams/102', modell)
+
+    const hinweis = await screen.findByTestId('teams-anzeige-veraltet')
+    expect(hinweis).not.toHaveTextContent('Du kannst die Teams neu generieren.')
+    expect(screen.getByTestId('teams-grund')).toHaveTextContent(`Mindestens ${String(modell.min)} Zusagen sind erforderlich.`)
   })
 
   test('eine veraltete Einteilung bietet Nicht-Teilnehmern keine Neugenerierung an', async () => {
