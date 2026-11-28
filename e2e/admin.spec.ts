@@ -111,8 +111,8 @@ test.describe('Admin-Anmeldung', () => {
     await page.goto('/admin/anmelden')
     // Ohne Sitzung zuerst die PIN, dann die Namensauswahl; der Link dort ist der Einstieg.
     await expect(page).toHaveURL(/\/pin\/pruefen$/)
-    await page.getByTestId('pin-feld').fill('1234')
-    await page.getByTestId('pin-absenden').click()
+    // Ziffer für Ziffer wie auf der Tastatur; nach der vierten prüft die Ansicht ohne Klick (28.11.2026).
+    await page.getByTestId('pin-feld').pressSequentially('1234')
     await expect(page).toHaveURL(/\/anmelden$/)
 
     await page.getByTestId('namensauswahl-admin-link').click()

@@ -25,6 +25,18 @@ function eintippen(pin: string) {
   fireEvent.change(screen.getByTestId('pin-feld'), { target: { value: pin } })
 }
 
+/** Schreibt die gesendeten PINs mit; der Server antwortet mit Erfolg. */
+function mitschreiben() {
+  const gesendet: unknown[] = []
+  mockServer.use(
+    http.post('*/auth/pin/pruefen', async ({ request }) => {
+      gesendet.push(await request.json())
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return gesendet
+}
+
 /** Antwort des Servers bei gesperrter PIN-Prüfung. */
 function sperrAntwort(wartesekunden: number) {
   return HttpResponse.json(
@@ -97,20 +109,41 @@ describe('PinEingabe', () => {
     expect(screen.getByTestId('pin-absenden')).toBeEnabled()
   })
 
-  test('schickt die PIN beim Absenden an den Server', async () => {
-    let gesendet: unknown
-    mockServer.use(
-      http.post('*/auth/pin/pruefen', async ({ request }) => {
-        gesendet = await request.json()
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    rendern()
-    eintippen('4711')
+  describe('automatische Prüfung (28.11.2026)', () => {
+    test('prüft die PIN nach dem vierten Zeichen ohne Klick', async () => {
+      const gesendet = mitschreiben()
+      rendern()
 
-    fireEvent.submit(screen.getByTestId('pin-eingabe'))
+      eintippen('471')
+      expect(gesendet).toEqual([])
 
-    await waitFor(() => expect(gesendet).toEqual({ pin: '4711' }))
+      eintippen('4711')
+      await waitFor(() => expect(gesendet).toEqual([{ pin: '4711' }]))
+    })
+
+    test('prüft nur einmal, auch wenn währenddessen „Absenden“ kommt', async () => {
+      const gesendet = mitschreiben()
+      rendern()
+
+      eintippen('4711')
+      fireEvent.submit(screen.getByTestId('pin-eingabe'))
+
+      await waitFor(() => expect(gesendet).toHaveLength(1))
+      // Ein zweiter Lauf wäre ein verschenkter Versuch der gedrosselten PIN-Prüfung.
+      await new Promise((fertig) => setTimeout(fertig, 50))
+      expect(gesendet).toHaveLength(1)
+    })
+
+    test('„Absenden“ bleibt und prüft auch eine kürzere Eingabe', async () => {
+      // Der Kontrakt schreibt beim Prüfen kein Format vor (Bestands-PIN aus FUBO_INITIAL_PIN).
+      const gesendet = mitschreiben()
+      rendern()
+      eintippen('471')
+
+      fireEvent.submit(screen.getByTestId('pin-eingabe'))
+
+      await waitFor(() => expect(gesendet).toEqual([{ pin: '471' }]))
+    })
   })
 
   test('zeigt bei falscher PIN den Servertext, leert das Feld und behaelt den Fokus', async () => {
@@ -120,8 +153,6 @@ describe('PinEingabe', () => {
     rendern()
     eintippen('9999')
 
-    fireEvent.submit(screen.getByTestId('pin-eingabe'))
-
     // Der Text des Servers, nicht eine eigene Fassung im Client.
     expect(await screen.findByRole('alert')).toHaveTextContent('Die PIN ist nicht korrekt.')
     const feld = screen.getByTestId('pin-feld')
@@ -130,32 +161,49 @@ describe('PinEingabe', () => {
     expect(feld).toHaveAttribute('aria-invalid', 'true')
   })
 
-  test('behaelt die PIN, wenn gar keine Antwort kam', async () => {
-    mockServer.use(http.post('*/auth/pin/pruefen', () => HttpResponse.error()))
+  test('behaelt die PIN, wenn gar keine Antwort kam, und prueft erst auf Tipp erneut', async () => {
+    let anfragen = 0
+    mockServer.use(
+      http.post('*/auth/pin/pruefen', () => {
+        anfragen += 1
+        return HttpResponse.error()
+      }),
+    )
     rendern()
     eintippen('1234')
-
-    fireEvent.submit(screen.getByTestId('pin-eingabe'))
 
     // Ohne Antwort war die PIN nicht falsch – sie muss nicht neu getippt werden.
     expect(await screen.findByRole('alert')).toHaveTextContent('Der Server ist nicht erreichbar.')
     expect(screen.getByTestId('pin-feld')).toHaveValue('1234')
+    expect(anfragen).toBe(1)
+
+    // Kein selbsttätiger zweiter Versuch; „Absenden“ wiederholt ihn.
+    fireEvent.submit(screen.getByTestId('pin-eingabe'))
+    await waitFor(() => expect(anfragen).toBe(2))
   })
 
   test('sperrt „Zutritt" fuer die Wartezeit des Servers und gibt es danach frei', async () => {
-    mockServer.use(http.post('*/auth/pin/pruefen', () => sperrAntwort(1)))
+    let anfragen = 0
+    mockServer.use(
+      http.post('*/auth/pin/pruefen', () => {
+        anfragen += 1
+        return sperrAntwort(1)
+      }),
+    )
     rendern()
     eintippen('9999')
-
-    fireEvent.submit(screen.getByTestId('pin-eingabe'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Zu viele Fehlversuche.')
 
+    // Während der Sperre prüft auch das vierte Zeichen nicht.
     eintippen('1234')
     expect(screen.getByTestId('pin-absenden')).toBeDisabled()
+    expect(anfragen).toBe(1)
 
     // Nach Ablauf: wieder frei, und die Meldung mit der veralteten Zeitangabe ist weg.
     await waitFor(() => expect(screen.getByTestId('pin-absenden')).toBeEnabled(), { timeout: 2500 })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // Das Ende der Sperre schickt nichts von selbst ab.
+    expect(anfragen).toBe(1)
   })
 
   describe('Hinweis aus der Navigation (C4, E4)', () => {

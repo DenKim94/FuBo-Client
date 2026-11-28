@@ -34,9 +34,15 @@ const QUELLCODE_URL = 'https://github.com/DenKim94/FuBo-Client'
  * bewusst kein Format vor, damit ein abweichender Bestandswert aus
  * `FUBO_INITIAL_PIN` eingebbar bleibt; der Betrieb muss deshalb eine
  * vierstellige Anfangs-PIN setzen. Das Feld zwingt die Eingabe deshalb auch
- * nicht auf Ziffern (`nurZiffern={false}`). „Zutritt" ist ab dem ersten Zeichen
- * aktiv, abgeschickt wird erst auf Tipp – ein automatisches Absenden nach vier
- * Ziffern verbrauchte bei einem Vertipper einen der gedrosselten Versuche.
+ * nicht auf Ziffern (`nurZiffern={false}`).
+ *
+ * **Automatische Prüfung nach dem vierten Zeichen** (Vorgabe des Entwicklers,
+ * 28.11.2026; löst die Entscheidung vom 03.10.2026 ab). Ausgelöst wird sie im
+ * Änderungsereignis, nicht in einem Effekt auf `pin`: Nur eine *Eingabe* prüft.
+ * Bleibt die PIN nach einem Netzfehler stehen oder endet eine Sperre, schickt
+ * die Ansicht nicht von selbst erneut ab – dafür bleibt „Absenden“, ebenso für
+ * eine kürzere Bestands-PIN. Preis: Ein Vertipper im vierten Zeichen kostet
+ * einen der gedrosselten Versuche, weil keine Gelegenheit zur Korrektur bleibt.
  *
  * **Kein Einstieg in die Admin-Anmeldung hier** (C4, E5): Sie verlangt serverseitig
  * `PIN_VERIFIED`, vor der PIN wäre sie nicht nutzbar. Der Link steht in der
@@ -63,13 +69,17 @@ export default function PinEingabe() {
     feld.current?.focus()
   }, [])
 
-  /** Schickt die PIN ab; reagiert auf Fehler mit geleertem Feld und Sperre. */
-  function absenden(ereignis: SubmitEvent<HTMLFormElement>) {
-    ereignis.preventDefault()
-    if (pin === '' || pruefung.isPending || sperre.aktiv) return
+  /**
+   * Prüft die PIN; reagiert auf Fehler mit geleertem Feld und Sperre.
+   *
+   * Der Wert kommt als Parameter, nicht aus `pin`: Bei der automatischen Prüfung
+   * ist der State im selben Ereignis noch der alte.
+   */
+  function pruefen(wert: string) {
+    if (wert === '' || pruefung.isPending || sperre.aktiv) return
 
     hinweis.verbergen()
-    pruefung.mutate(pin, {
+    pruefung.mutate(wert, {
       onError: (fehler) => {
         // Eine abgelehnte PIN wird geleert, damit der nächste Versuch nicht auf
         // den Resten des letzten aufbaut. Kam gar keine Antwort, war die PIN
@@ -79,6 +89,19 @@ export default function PinEingabe() {
         feld.current?.focus()
       },
     })
+  }
+
+  /** „Absenden“ und die Eingabetaste der Tastatur. */
+  function absenden(ereignis: SubmitEvent<HTMLFormElement>) {
+    ereignis.preventDefault()
+    pruefen(pin)
+  }
+
+  /** Übernimmt die Eingabe und prüft, sobald alle vier Zeichen stehen. */
+  function geaendert(wert: string) {
+    hinweis.verbergen()
+    setPin(wert)
+    if (wert.length === PIN_LAENGE) pruefen(wert)
   }
 
   const fehlerhaft = pruefung.error !== null
@@ -116,10 +139,7 @@ export default function PinEingabe() {
           ref={feld}
           stellen={PIN_LAENGE}
           wert={pin}
-          beiAenderung={(wert) => {
-            hinweis.verbergen()
-            setPin(wert)
-          }}
+          beiAenderung={geaendert}
           beschriftung="Eingabe der zentralen PIN"
           pflicht
           hinweis="Die PIN erhältst du vom Admin."
