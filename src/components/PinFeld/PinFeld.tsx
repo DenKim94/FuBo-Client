@@ -89,7 +89,7 @@ export default function PinFeld({
 
   return (
     <div className={[style.pinFeld, style[ausrichtung]].join(' ')}>
-      <label className={[style.beschriftung, pflicht && 'pflichtMarke'].filter(Boolean).join(' ')} htmlFor={id}>
+      <label className={[style.beschriftung, pflicht].filter(Boolean).join(' ')} htmlFor={id}>
         {beschriftung}
       </label>
 
