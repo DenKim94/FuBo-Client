@@ -190,7 +190,8 @@ Ordnernamen englisch, Bezeichner und Oberflächentext deutsch.
     ruft für Gäste nichts ab).
   - **Zustände, keine Werte:** `eigeneRueckmeldung` dreiwertig (`null` ist nicht „abgesagt"); `teams` und `ergebnis` im Normalfall `null` (eigener
     Leerzustand); Teilnehmerliste **nie umsortieren**; `mindestzahlErreicht` vom Server; `deutlich` ist bei `U` immer `false`; Kontingent der
-    Teamgenerierung nur über `409 KONTINGENT_ERSCHOEPFT` (Sperre bis sich `teilnehmerVersion` ändert); `409 ERGEBNIS_VORHANDEN` ist ein Hinweis,
+    Teamgenerierung aus `kontingentGenerierung` (Sperre bei `uebrig = 0`; Absagen öffnen es nach Server-Stand vom 22.10.2026 nicht,
+    Änderung angefragt am 28.11.2026); ein Hinweis bietet einen Lauf nur an, wenn die Leiste ihn auch zulässt; `409 ERGEBNIS_VORHANDEN` ist ein Hinweis,
     kein Fehler.
   - **Schreibende Hooks verdrängen ihren Aufrufer:** Liest der Hook den Termin vor dem Ende der Mutation neu und tauscht die Seite dabei die
     Komponente aus, kommen `mutate(…, { onSuccess })`-Rückrufe nicht an. Dort `mutateAsync` mit `try/catch`; Fokus über einen Effekt auf den Zielzustand.
